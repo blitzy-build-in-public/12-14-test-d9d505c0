@@ -2,8 +2,6 @@
 // method-and-path combination answers "Not Found". Single file, CommonJS; the only
 // module loaded is Node's built-in http module.
 
-'use strict';
-
 const http = require('http');
 
 // Contract literals: every response value and console line is derived from these.
@@ -14,10 +12,8 @@ const CONTENT_TYPE = 'text/plain';
 const HELLO_BODY = 'Hello world';
 const NOT_FOUND_BODY = 'Not Found';
 
-// Set once by shutdown, so a second CTRL+C is a no-op.
 let shuttingDown = false;
 
-// Live sockets, so shutdown can release the keep-alive connections server.close() waits on.
 const connections = new Set();
 
 // Validates the PORT input and resolves the port to bind: { port } or { error }.
@@ -55,7 +51,6 @@ function sendText(res, statusCode, body) {
   res.end(body);
 }
 
-// The route table: a request matches only when both method and path are equal.
 const routes = [{ method: 'GET', path: '/hello', handler: handleHello }];
 
 // Serves the single matched route.
@@ -71,8 +66,15 @@ function handleNotFound(req, res) {
 // The request pipeline: extract the pathname, log, match against the route table, dispatch.
 function handleRequest(req, res) {
   // Only the pathname is compared, so the query string is discarded here.
-  const { pathname } = new URL(req.url, 'http://localhost');
-  logRequest(req.method, pathname);
+  let pathname;
+
+  try {
+    ({ pathname } = new URL(req.url, 'http://localhost'));
+  } catch {
+    pathname = null;
+  }
+
+  logRequest(req.method, pathname === null ? req.url : pathname);
 
   const route = routes.find(
     (candidate) => candidate.method === req.method && candidate.path === pathname
@@ -100,11 +102,24 @@ function createServer() {
 
 // Resolves configuration, wires error handling, then listens and reports the bound port.
 function start() {
+  process.stdout.on('error', (error) => {
+    if (error.code !== 'EPIPE') {
+      throw error;
+    }
+  });
+
+  process.stderr.on('error', (error) => {
+    if (error.code !== 'EPIPE') {
+      throw error;
+    }
+  });
+
   const resolved = resolvePort(process.env.PORT);
 
   if (resolved.error) {
     console.error(resolved.error);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const { port } = resolved;
@@ -120,7 +135,8 @@ function start() {
     } else {
       console.error(`Failed to start server: ${error.message}`);
     }
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   });
 
   server.listen(port, () => {
@@ -139,11 +155,8 @@ function shutdown(server) {
   shuttingDown = true;
   console.log('Server shutting down');
 
-  // The exit runs from the close callback, which fires once no connection is open.
   server.close(() => process.exit(0));
 
-  // Sockets are destroyed here, outside that callback: on its own close() waits for idle
-  // keep-alive connections, which would delay the exit by the keep-alive timeout.
   for (const socket of connections) {
     socket.destroy();
   }
