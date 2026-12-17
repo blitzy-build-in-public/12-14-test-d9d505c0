@@ -88,13 +88,17 @@ function handleRequest(req, res) {
   handleNotFound(req, res);
 }
 
-// Builds the server and tracks its live sockets.
+// Builds the server, tracks its live sockets, and drops one that arrives after shutdown began.
 function createServer() {
   const server = http.createServer(handleRequest);
 
   server.on('connection', (socket) => {
     connections.add(socket);
     socket.on('close', () => connections.delete(socket));
+
+    if (shuttingDown) {
+      socket.destroy();
+    }
   });
 
   return server;
