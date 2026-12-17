@@ -26,8 +26,11 @@ The same floor is declared as `engines.node: ">=18.0.0"` in `package.json`, but 
 `engines` at runtime: at most it warns, and only during an install. Checking `node --version`
 yourself is what actually holds the project to that floor.
 
-`npm` ships with Node.js, and it is used here only to launch the script. Nothing else is required:
-no database, no configuration file and no other tool.
+`npm` ships with Node.js, and it is used here only to launch the script. Nothing else is required
+to run the server: no database, no configuration file and no other tool.
+
+The commands in the Testing section use `curl` as their HTTP client. `curl` is not part of Node.js
+and not a project dependency: nothing installs it, and there is still nothing to install.
 
 ## Installation
 
@@ -45,7 +48,7 @@ From the project root, start the server in the foreground:
 node server.js
 ```
 
-or, equivalently, through the npm script:
+or through the npm script:
 
 ```bash
 npm start
@@ -54,6 +57,11 @@ npm start
 `package.json` defines `scripts.start` as `node server.js`, so the two commands run the same
 program. The server listens on port `3000` by default and prints the startup line
 `Server listening on port 3000`. It stays in the foreground until you stop it.
+
+Start with `node server.js` when you want to observe the exit status the Shutdown section
+documents: after `CTRL+C` the server exits with status `0`. `npm start` runs the server as
+npm's child, so npm is the process the shell waits on, and when the script is interrupted npm
+reports its own wrapper's status rather than the server's `0`.
 
 ## Testing
 
@@ -198,5 +206,10 @@ If the port is already taken by another process, the server reports it and exits
 Port 3000 is already in use: stop the process using it or set PORT to another value between 1024 and 65535.
 ```
 
-Both failure messages go to standard error, and the process exits `1` before binding a socket. A
-second instance that fails this way leaves the server already listening on the port untouched.
+The invalid-value message is written before any socket is bound, so that path never reaches
+`listen()`. A bind failure is reported only once `listen()` has attempted the bind and
+raised it: the already-in-use message shown above, and, for any other server error such
+as a permission or address failure, `Failed to start server: <error.message>`, with the
+runtime's own error text in place of `<error.message>`. Every fatal message goes to standard
+error, and the process exits with status `1`. A second instance that fails this way leaves
+the server already listening on the port untouched.
