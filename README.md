@@ -59,9 +59,10 @@ program. The server listens on port `3000` by default and prints the startup lin
 `Server listening on port 3000`. It stays in the foreground until you stop it.
 
 Start with `node server.js` when you want to observe the exit status the Shutdown section
-documents: after `CTRL+C` the server exits with status `0`. `npm start` runs the server as
-npm's child, so npm is the process the shell waits on, and when the script is interrupted npm
-reports its own wrapper's status rather than the server's `0`.
+documents: after `CTRL+C` the server exits with status `0`. `npm start` runs the server under
+npm, which spawns a shell that runs `node server.js`, so the server is npm's grandchild; npm is
+the process the shell waits on, and when the script is interrupted npm reports its own wrapper's
+status rather than the server's `0`.
 
 ## Testing
 
