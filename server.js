@@ -4,7 +4,7 @@
 
 const http = require('http');
 
-// Contract literals: every response value and console line is derived from these.
+// Contract literals: the header value, both response bodies, the default port and the port bounds.
 const DEFAULT_PORT = 3000;
 const PORT_MIN = 1024;
 const PORT_MAX = 65535;
@@ -63,7 +63,7 @@ function handleNotFound(req, res) {
   sendText(res, 404, NOT_FOUND_BODY);
 }
 
-// The request pipeline: extract the pathname, log, match against the route table, dispatch.
+// The request pipeline: extract the pathname, log, match against the route table, dispatch, and fall back to the 404 handler.
 function handleRequest(req, res) {
   // Only the pathname is compared, so the query string is discarded here.
   let pathname;
@@ -104,7 +104,7 @@ function createServer() {
   return server;
 }
 
-// Resolves configuration, wires error handling, then listens and reports the bound port.
+// Guards the console streams, resolves configuration, wires error handling, listens, logs the port, then registers SIGINT.
 function start() {
   process.stdout.on('error', (error) => {
     if (error.code !== 'EPIPE') {
@@ -131,6 +131,19 @@ function start() {
 
   // Attached before listen(): a bind failure arrives on this event, not in the listen callback.
   server.on('error', (error) => {
+    if (shuttingDown || server.listening) {
+      shuttingDown = true;
+      console.error(error.message);
+      process.exitCode = 1;
+      server.close();
+
+      for (const socket of connections) {
+        socket.destroy();
+      }
+
+      return;
+    }
+
     if (error.code === 'EADDRINUSE') {
       console.error(
         `Port ${port} is already in use: stop the process using it or set PORT ` +
@@ -150,7 +163,7 @@ function start() {
   process.on('SIGINT', () => shutdown(server));
 }
 
-// Controlled shutdown: log once, stop accepting connections, release the sockets, exit 0.
+// Controlled shutdown: log once, stop accepting connections, then destroy the tracked sockets outside the close callback and exit 0 from it.
 function shutdown(server) {
   if (shuttingDown) {
     return;

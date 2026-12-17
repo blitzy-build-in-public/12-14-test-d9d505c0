@@ -208,7 +208,7 @@ Port 3000 is already in use: stop the process using it or set PORT to another va
 
 The invalid-value message is written before any socket is bound, so that path never reaches
 `listen()`. A bind failure is reported only once `listen()` has attempted the bind and
-raised it: the already-in-use message shown above, and, for any other server error such
+raised it: the already-in-use message shown above, and, for any other bind failure such
 as a permission or address failure, `Failed to start server: <error.message>`, with the
 runtime's own error text in place of `<error.message>`. Every fatal message goes to standard
 error, and the process exits with status `1`. A second instance that fails this way leaves
