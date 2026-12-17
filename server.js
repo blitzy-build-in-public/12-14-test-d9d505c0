@@ -55,6 +55,9 @@ function sendText(res, statusCode, body) {
   res.end(body);
 }
 
+// The route table: a request matches only when both method and path are equal.
+const routes = [{ method: 'GET', path: '/hello', handler: handleHello }];
+
 // Serves the single matched route.
 function handleHello(req, res) {
   sendText(res, 200, HELLO_BODY);
@@ -64,9 +67,6 @@ function handleHello(req, res) {
 function handleNotFound(req, res) {
   sendText(res, 404, NOT_FOUND_BODY);
 }
-
-// The route table: a request matches only when both method and path are equal.
-const routes = [{ method: 'GET', path: '/hello', handler: handleHello }];
 
 // The request pipeline: extract the pathname, log, match against the route table, dispatch.
 function handleRequest(req, res) {
